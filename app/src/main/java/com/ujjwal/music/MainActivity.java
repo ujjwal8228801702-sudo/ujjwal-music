@@ -154,9 +154,11 @@ public class MainActivity extends Activity {
         TextView go=label("⌕",24,PURPLE,true); go.setGravity(Gravity.CENTER); go.setPadding(dp(12),0,dp(12),0); search.addView(go); content.addView(search);
         go.setOnClickListener(v->performSearch(searchInput.getText().toString().trim()));
         searchInput.setOnEditorActionListener((v,a,e)->{ if(a==EditorInfo.IME_ACTION_SEARCH){performSearch(searchInput.getText().toString().trim()); return true;} return false;});
-        section("Popular searches",null);
-        categoryGrid(new String[][]{{"Hindi","Hindi"},{"Bhojpuri","Bhojpuri"},{"Punjabi","Punjabi"},{"Lo-fi","lofi"}});
-        section("Results",null); results=vertical(); content.addView(results);
+        LinearLayout filters=horizontal(); filters.setPadding(0,dp(10),0,dp(8));
+        String[][] chips={{"All",""},{"Hindi","Hindi"},{"Bhojpuri","Bhojpuri"},{"Punjabi","Punjabi"},{"English","English"},{"Lo-fi","lofi"}};
+        for(String[] chip:chips){ TextView c=label(chip[0],11,Color.WHITE,true); c.setGravity(Gravity.CENTER); c.setPadding(dp(13),dp(9),dp(13),dp(9)); c.setBackground(shape(CARD,22)); LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-2,-2); cp.rightMargin=dp(6); filters.addView(c,cp); c.setOnClickListener(v->{searchInput.setText(chip[1]); if(chip[1].isEmpty()){results.removeAllViews();}else performSearch(chip[1]);}); }
+        HorizontalScrollView chipScroll=new HorizontalScrollView(this); chipScroll.setHorizontalScrollBarEnabled(false); chipScroll.addView(filters); content.addView(chipScroll);
+        section("Search results",null); results=vertical(); content.addView(results);
     }
     void performSearch(String q){
         if(q==null||q.trim().isEmpty()){toast("Song ya artist ka naam likhiye");return;}
