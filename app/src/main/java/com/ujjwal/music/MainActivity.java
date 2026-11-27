@@ -26,6 +26,7 @@ public class MainActivity extends Activity {
     final int BG=Color.rgb(10,11,19), CARD=Color.rgb(25,27,42), PURPLE=Color.rgb(164,105,255), MUTED=Color.rgb(164,166,184);
     LinearLayout root, content, results;
     TextView miniTitle, miniArtist, playBtn, discCover;
+    ObjectAnimator homeDiscSpin;
     ObjectAnimator discSpin;
     EditText searchInput;
     ExecutorService net=Executors.newSingleThreadExecutor();
@@ -74,7 +75,7 @@ public class MainActivity extends Activity {
         LinearLayout brand=vertical(); TextView name=label("UJJWAL MUSIC",17,Color.WHITE,true);
         TextView tagline=label("SOUND THAT MOVES YOU",9,MUTED,true); brand.addView(name); brand.addView(tagline);
         LinearLayout.LayoutParams brandP=new LinearLayout.LayoutParams(0,-2,1); brandP.leftMargin=dp(9); top.addView(brand,brandP);
-        TextView profile=label("●",20,PURPLE,true); profile.setGravity(Gravity.CENTER); profile.setBackground(shape(CARD,30)); profile.setPadding(dp(12),dp(8),dp(12),dp(8)); top.addView(profile);
+        TextView profile=label("⚙",21,Color.WHITE,true); profile.setGravity(Gravity.CENTER); profile.setBackground(shape(CARD,30)); profile.setPadding(dp(12),dp(8),dp(12),dp(8)); top.addView(profile); profile.setOnClickListener(v->showSettings());
         root.addView(top);
         TextView heading=label(page,28,Color.WHITE,true); LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(-1,-2); hp.topMargin=dp(22); root.addView(heading,hp);
         TextView sub=label(subtitle,12,MUTED,false); LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,-2); sp.topMargin=dp(3); sp.bottomMargin=dp(12); root.addView(sub,sp);
@@ -200,6 +201,19 @@ public class MainActivity extends Activity {
             play.setOnClickListener(v->startQueue(list,index));
             fav.setOnClickListener(v->{toggleFavourite(track); fav.setText(isFav(id)?"♥":"♡"); fav.setTextColor(isFav(id)?PURPLE:MUTED);});
         }
+    }
+    void showSettings(){
+        base("Settings","Make Ujjwal Music yours.");
+        section("Playback",null);
+        settingRow("Background playback","Music keeps playing outside the app","✓");
+        settingRow("Your library","Manage your favourite tracks","♡");
+        settingRow("Music catalogue","Independent music powered by Audius","♫");
+        settingRow("About Ujjwal Music","Version 2.0","ⓘ");
+    }
+    void settingRow(String title,String desc,String iconText){
+        LinearLayout row=horizontal(); row.setPadding(dp(12),dp(14),dp(12),dp(14)); row.setBackground(shape(CARD,15));
+        TextView ic=label(iconText,19,PURPLE,true); row.addView(ic); LinearLayout info=vertical(); info.addView(label(title,13,Color.WHITE,true)); info.addView(label(desc,10,MUTED,false)); LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(0,-2,1); ip.leftMargin=dp(12); row.addView(info,ip); row.addView(label("›",22,MUTED,true)); LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2); rp.setMargins(0,dp(4),0,dp(4)); content.addView(row,rp);
+        row.setOnClickListener(v->{if(title.equals("Your library"))showLibrary();else toast(desc);});
     }
     void startQueue(ArrayList<JSONObject> list,int index){
         if(player==null){toast("Player connect ho raha hai, dobara try karein");return;}
