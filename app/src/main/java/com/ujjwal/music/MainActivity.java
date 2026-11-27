@@ -1,6 +1,9 @@
 package com.ujjwal.music;
 
 import android.app.*;
+import android.animation.ObjectAnimator;
+import android.animation.ValueAnimator;
+import android.view.animation.LinearInterpolator;
 import android.os.*;
 import android.content.*;
 import android.graphics.Color;
@@ -22,7 +25,8 @@ import com.google.common.util.concurrent.ListenableFuture;
 public class MainActivity extends Activity {
     final int BG=Color.rgb(10,11,19), CARD=Color.rgb(25,27,42), PURPLE=Color.rgb(164,105,255), MUTED=Color.rgb(164,166,184);
     LinearLayout root, content, results;
-    TextView miniTitle, miniArtist, playBtn;
+    TextView miniTitle, miniArtist, playBtn, discCover;
+    ObjectAnimator discSpin;
     EditText searchInput;
     ExecutorService net=Executors.newSingleThreadExecutor();
     MediaController player;
@@ -84,7 +88,8 @@ public class MainActivity extends Activity {
 
     void buildMiniPlayer(){
         LinearLayout bar=horizontal(); bar.setPadding(dp(11),dp(9),dp(8),dp(9)); bar.setBackground(shape(Color.rgb(37,29,58),17));
-        TextView cover=label("♫",21,PURPLE,true); cover.setGravity(Gravity.CENTER); cover.setBackground(shape(Color.rgb(65,48,91),12)); cover.setPadding(dp(10),dp(8),dp(10),dp(8)); bar.addView(cover);
+        discCover=label("♫",21,PURPLE,true); discCover.setGravity(Gravity.CENTER); discCover.setBackground(shape(Color.rgb(65,48,91),30)); discCover.setPadding(dp(10),dp(8),dp(10),dp(8)); bar.addView(discCover);
+        discSpin=ObjectAnimator.ofFloat(discCover,"rotation",0f,360f); discSpin.setDuration(4200); discSpin.setRepeatCount(ValueAnimator.INFINITE); discSpin.setInterpolator(new LinearInterpolator());
         LinearLayout info=vertical(); miniTitle=label("Choose a song",12,Color.WHITE,true); miniArtist=label("Your music starts here",10,MUTED,false);
         info.addView(miniTitle); info.addView(miniArtist); LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(0,-2,1); ip.leftMargin=dp(10); bar.addView(info,ip);
         TextView prev=label("|◀",18,Color.WHITE,true); bar.addView(prev); prev.setPadding(dp(7),dp(8),dp(7),dp(8)); prev.setOnClickListener(v->previous());
@@ -219,7 +224,11 @@ public class MainActivity extends Activity {
             miniArtist.setText(m.artist==null?"Ujjwal Music":m.artist.toString());
         } updatePlayIcon();
     }
-    void updatePlayIcon(){ if(playBtn!=null)playBtn.setText(player!=null&&player.isPlaying()?"Ⅱ":"▶"); }
+    void updatePlayIcon(){
+        boolean playing=player!=null&&player.isPlaying();
+        if(playBtn!=null)playBtn.setText(playing?"Ⅱ":"▶");
+        if(discSpin!=null){ if(playing){ if(!discSpin.isStarted())discSpin.start(); } else if(discSpin.isStarted()){ discSpin.cancel(); discCover.setRotation(0f); } }
+    }
     boolean isFav(String id){ for(JSONObject t:favourites)if(t.optString("id").equals(id))return true; return false; }
     void toggleFavourite(JSONObject t){
         String id=t.optString("id");
