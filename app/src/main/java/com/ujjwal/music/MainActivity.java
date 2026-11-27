@@ -230,12 +230,35 @@ public class MainActivity extends Activity {
         }
     }
     void showPartySync(){
-        base("Party Sync","Play the same song on phones connected to one Wi-Fi.");
-        TextView info=label("Connect 3–4 phones to the SAME Wi-Fi network. One phone becomes Host; others join using its local IP address.",13,MUTED,false); info.setPadding(dp(4),dp(8),dp(4),dp(16)); content.addView(info);
-        TextView host=label("CREATE PARTY (HOST)",14,Color.WHITE,true); host.setGravity(Gravity.CENTER); host.setPadding(dp(14),dp(16),dp(14),dp(16)); host.setBackground(shape(Color.rgb(89,55,145),16)); content.addView(host); host.setOnClickListener(v->{String ip=syncManager.startHost(); TextView address=label(ip==null?"Could not start. Check Wi-Fi.":"HOST IP: "+ip+"\nPort: 8988\nTell other phones to join using this IP.",15,Color.WHITE,true); address.setPadding(dp(12),dp(16),dp(12),dp(16)); content.addView(address,1); toast(ip==null?"Host start nahi hua":"Party host started");});
-        section("JOIN A PARTY",null); EditText ipInput=new EditText(this); ipInput.setSingleLine(true); ipInput.setHint("Host IP, e.g. 192.168.1.5"); ipInput.setTextColor(Color.WHITE); ipInput.setHintTextColor(MUTED); ipInput.setInputType( android.text.InputType.TYPE_CLASS_TEXT); ipInput.setBackground(shape(CARD,12)); ipInput.setPadding(dp(12),dp(10),dp(12),dp(10)); content.addView(ipInput);
-        TextView join=label("JOIN PARTY",14,Color.WHITE,true); join.setGravity(Gravity.CENTER); join.setPadding(dp(14),dp(15),dp(14),dp(15)); join.setBackground(shape(Color.rgb(37,91,112),16)); LinearLayout.LayoutParams jp=new LinearLayout.LayoutParams(-1,-2); jp.topMargin=dp(10); content.addView(join,jp); join.setOnClickListener(v->{String address=ipInput.getText().toString().trim(); if(address.isEmpty()){toast("Host IP likhiye");return;} syncManager.join(address,ok->runOnUiThread(()->toast(ok?"Party se connect ho gaya":"Connection failed. Same Wi-Fi check karein")));});
-        TextView leave=label("LEAVE PARTY",12,MUTED,true); leave.setGravity(Gravity.CENTER); leave.setPadding(dp(12),dp(16),dp(12),dp(16)); content.addView(leave); leave.setOnClickListener(v->{syncManager.stop();toast("Party disconnected");});
+        base("Party Sync","Same Wi-Fi par phones ko music ke saath connect karein.");
+        TextView info=label("Sabhi phones mein Ujjwal Music khula rakhein aur ek hi Wi-Fi se connect karein.",13,MUTED,false);
+        info.setPadding(dp(4),dp(8),dp(4),dp(16)); content.addView(info);
+        TextView create=label("＋  CREATE PARTY",15,Color.WHITE,true); create.setGravity(Gravity.CENTER);
+        create.setPadding(dp(14),dp(17),dp(14),dp(17)); create.setBackground(shape(Color.rgb(89,55,145),16));
+        content.addView(create); create.setOnClickListener(v->{
+            boolean ok=syncManager.startHost();
+            toast(ok?"Party created. Ab doosre phone par Join karein.":"Party start nahi hui. Wi-Fi check karein.");
+        });
+        section("NEARBY PHONES",null);
+        TextView scanStatus=label("Nearby parties dhoondh rahe hain...",12,MUTED,false); content.addView(scanStatus);
+        LinearLayout nearby=vertical(); content.addView(nearby);
+        syncManager.startDiscovery(new SyncManager.PartyListener(){
+            @Override public void onPartyFound(String name,String address){
+                runOnUiThread(()->{
+                    for(int i=0;i<nearby.getChildCount();i++) if(address.equals(nearby.getChildAt(i).getTag())) return;
+                    scanStatus.setText("Available phones — Join par tap karein");
+                    TextView item=label("📱  "+name+"     JOIN  →",14,Color.WHITE,true);
+                    item.setPadding(dp(14),dp(16),dp(14),dp(16)); item.setBackground(shape(CARD,14));
+                    item.setTag(address); LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2); p.setMargins(0,dp(5),0,dp(5)); nearby.addView(item,p);
+                    item.setOnClickListener(view->syncManager.join(address,connected->runOnUiThread(()->toast(connected?"Party se connect ho gaya":"Connect nahi hua. Same Wi-Fi check karein"))));
+                });
+            }
+            @Override public void onPartyLost(String address){
+                runOnUiThread(()->{for(int i=nearby.getChildCount()-1;i>=0;i--)if(address.equals(nearby.getChildAt(i).getTag()))nearby.removeViewAt(i);if(nearby.getChildCount()==0)scanStatus.setText("Koi party nahi mili. Doosre phone par Create Party dabayein.");});
+            }
+        });
+        TextView leave=label("DISCONNECT",12,MUTED,true); leave.setGravity(Gravity.CENTER); leave.setPadding(dp(12),dp(16),dp(12),dp(16)); content.addView(leave);
+        leave.setOnClickListener(v->{syncManager.stop();toast("Party disconnected");});
     }
     void handleSyncMessage(JSONObject m){
         if(syncManager==null||syncManager.isHost())return;
