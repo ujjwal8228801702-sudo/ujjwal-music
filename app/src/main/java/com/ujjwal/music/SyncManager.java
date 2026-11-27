@@ -1,8 +1,6 @@
 package com.ujjwal.music;
 
 import android.content.Context;
-import android.net.wifi.WifiManager;
-import android.text.format.Formatter;
 import org.json.JSONObject;
 import java.io.*;
 import java.net.*;
@@ -46,19 +44,39 @@ public class SyncManager {
                     } catch (IOException e) { if (running) e.printStackTrace(); }
                 }
             });
-            WifiManager wifi = (WifiManager) context.getApplicationContext().getSystemService(Context.WIFI_SERVICE);
-            if (wifi == null || wifi.getConnectionInfo() == null) return null;
-            int ip = wifi.getConnectionInfo().getIpAddress();
-            return Formatter.formatIpAddress(ip);
+            String ip = getLocalIpv4Address();
+            if (ip == null || ip.equals("0.0.0.0")) {
+                stop();
+                return null;
+            }
+            return ip;
         } catch (Exception e) {
             stop();
             return null;
         }
     }
 
+    private String getLocalIpv4Address() {
+        try {
+            Enumeration<NetworkInterface> interfaces = NetworkInterface.getNetworkInterfaces();
+            while (interfaces != null && interfaces.hasMoreElements()) {
+                NetworkInterface network = interfaces.nextElement();
+                if (!network.isUp() || network.isLoopback()) continue;
+                Enumeration<InetAddress> addresses = network.getInetAddresses();
+                while (addresses.hasMoreElements()) {
+                    InetAddress address = addresses.nextElement();
+                    if (address instanceof Inet4Address && !address.isLoopbackAddress()
+                            && address.isSiteLocalAddress()) {
+                        return address.getHostAddress();
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
+        return null;
+    }
+
     public void join(String address, ConnectCallback callback) {
         io.execute(() -> {
-            boolean ok = false;
             try {
                 Socket socket = new Socket();
                 socket.connect(new InetSocketAddress(address, 8988), 5000);
@@ -66,7 +84,6 @@ public class SyncManager {
                 clientSocket = socket;
                 host = false;
                 running = true;
-                ok = true;
                 if (callback != null) callback.onResult(true);
                 readMessages(socket);
                 return;
