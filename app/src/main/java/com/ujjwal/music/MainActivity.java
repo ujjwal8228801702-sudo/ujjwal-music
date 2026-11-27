@@ -31,7 +31,8 @@ public class MainActivity extends Activity {
     ObjectAnimator homeDiscSpin;
     ObjectAnimator discSpin;
     EditText searchInput;
-    ExecutorService net=Executors.newSingleThreadExecutor();
+    ExecutorService net=Executors.newFixedThreadPool(2);
+    ExecutorService artNet=Executors.newFixedThreadPool(4);
     androidx.media3.session.MediaController player;
     ArrayList<JSONObject> tracks=new ArrayList<>();
     ArrayList<JSONObject> favourites=new ArrayList<>();
@@ -182,7 +183,7 @@ public class MainActivity extends Activity {
         if(q==null||q.trim().isEmpty()){toast("Song ya artist ka naam likhiye");return;}
         if(results==null||!results.isShown()){ if(!currentPage.equals("Search"))showSearch(); }
         results.removeAllViews(); TextView loading=label("Searching for “"+q+"” ...",13,MUTED,false); results.addView(loading);
-        try{ loadTracks("/tracks/search?query="+URLEncoder.encode(q,"UTF-8")+"&limit=30",results); }
+        try{ loadTracks("/tracks/search?query="+URLEncoder.encode(q,"UTF-8")+"&limit=20",results); }
         catch(Exception e){toast("Search nahi ho paya");}
     }
     void showLibrary(){
@@ -192,10 +193,9 @@ public class MainActivity extends Activity {
         else renderTracks(favourites,results);
     }
     void loadTracks(String path,LinearLayout target){
-        TextView loading=label("Loading music...",12,MUTED,false); target.addView(loading);
         net.execute(()->{
             try{
-                HttpURLConnection c=(HttpURLConnection)new URL(API+path).openConnection(); c.setConnectTimeout(15000); c.setReadTimeout(20000);
+                HttpURLConnection c=(HttpURLConnection)new URL(API+path).openConnection(); c.setConnectTimeout(6000); c.setReadTimeout(9000); c.setRequestProperty("Accept","application/json"); c.setRequestProperty("User-Agent","UjjwalMusic/2.1");
                 BufferedReader r=new BufferedReader(new InputStreamReader(c.getInputStream())); StringBuilder out=new StringBuilder(); String line;
                 while((line=r.readLine())!=null)out.append(line); r.close(); c.disconnect();
                 JSONArray data=new JSONObject(out.toString()).optJSONArray("data"); ArrayList<JSONObject> found=new ArrayList<>();
@@ -263,7 +263,7 @@ public class MainActivity extends Activity {
         row.setOnClickListener(v->{if(title.equals("Your library"))showLibrary();else toast(desc);});
     }
     void loadArtwork(String url,ImageView view){
-        net.execute(()->{try{HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();c.setConnectTimeout(7000);c.setReadTimeout(7000);Bitmap b=BitmapFactory.decodeStream(c.getInputStream());c.disconnect();if(b!=null)runOnUiThread(()->view.setImageBitmap(b));}catch(Exception ignored){}});
+        artNet.execute(()->{try{HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();c.setConnectTimeout(4000);c.setReadTimeout(5000);Bitmap b=BitmapFactory.decodeStream(c.getInputStream());c.disconnect();if(b!=null)runOnUiThread(()->view.setImageBitmap(b));}catch(Exception ignored){}});
     }
     void startQueue(ArrayList<JSONObject> list,int index){
         if(player==null){toast("Player connect ho raha hai, dobara try karein");return;}
@@ -309,5 +309,5 @@ public class MainActivity extends Activity {
         getSharedPreferences(PREF,0).edit().putString("favourites",a.toString()).apply();
     }
     @Override public void onBackPressed(){ if(!currentPage.equals("Home"))showHome(); else super.onBackPressed(); }
-    @Override protected void onDestroy(){ super.onDestroy(); net.shutdownNow(); if(player!=null)player.release(); if(syncManager!=null)syncManager.stop(); }
+    @Override protected void onDestroy(){ super.onDestroy(); net.shutdownNow(); artNet.shutdownNow(); if(player!=null)player.release(); if(syncManager!=null)syncManager.stop(); }
 }
