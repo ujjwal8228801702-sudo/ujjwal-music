@@ -123,6 +123,7 @@ public class MainActivity extends Activity {
         TextView desc=label("Discover fresh music from independent artists.",12,Color.rgb(226,216,245),false); LinearLayout.LayoutParams dP=new LinearLayout.LayoutParams(-1,-2); dP.topMargin=dp(7); hero.addView(desc,dP);
         TextView explore=label("EXPLORE MUSIC  →",11,Color.WHITE,true); explore.setPadding(dp(13),dp(10),dp(13),dp(10)); explore.setBackground(shape(Color.rgb(121,72,190),18)); LinearLayout.LayoutParams eP=new LinearLayout.LayoutParams(-2,-2); eP.topMargin=dp(15); hero.addView(explore,eP); explore.setOnClickListener(v->showExplore());
         content.addView(hero);
+        addHomeDisc();
         section("Trending right now",""); results=vertical(); content.addView(results); loadTracks("/tracks/trending?limit=20",results);
         section("Choose your vibe",null);
         categoryGrid(new String[][]{{"हिंदी","Hindi"},{"Bhojpuri","Bhojpuri"},{"Punjabi","Punjabi"},{"English","English"},{"Chill & Lo-fi","lofi"},{"Devotional","Devotional"}});
@@ -139,6 +140,15 @@ public class MainActivity extends Activity {
             }
             content.addView(row);
         }
+    }
+    void addHomeDisc(){
+        LinearLayout panel=horizontal(); panel.setGravity(Gravity.CENTER); panel.setPadding(dp(12),dp(12),dp(12),dp(12)); panel.setBackground(shape(Color.rgb(22,20,37),22));
+        LinearLayout copy=vertical(); copy.addView(label("NOW PLAYING VIBES",10,PURPLE,true)); TextView line=label("Feel the beat.",24,Color.WHITE,true); LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2); lp.topMargin=dp(8); copy.addView(line,lp); copy.addView(label("Your sound. Your moment.",10,MUTED,false)); panel.addView(copy,new LinearLayout.LayoutParams(0,-2,1));
+        FrameLayout disc=new FrameLayout(this); disc.setBackground(shape(Color.rgb(5,5,10),100)); panel.addView(disc,new LinearLayout.LayoutParams(dp(138),dp(138)));
+        View outer=new View(this); outer.setBackground(shape(Color.rgb(42,42,55),100)); disc.addView(outer,new FrameLayout.LayoutParams(dp(116),dp(116),Gravity.CENTER));
+        View inner=new View(this); inner.setBackground(shape(Color.rgb(17,17,27),100)); disc.addView(inner,new FrameLayout.LayoutParams(dp(84),dp(84),Gravity.CENTER));
+        TextView hub=label("♫",28,Color.WHITE,true); hub.setGravity(Gravity.CENTER); hub.setBackground(shape(PURPLE,100)); disc.addView(hub,new FrameLayout.LayoutParams(dp(45),dp(45),Gravity.CENTER));
+        homeDiscSpin=ObjectAnimator.ofFloat(disc,"rotation",0f,360f); homeDiscSpin.setDuration(8500); homeDiscSpin.setRepeatCount(ValueAnimator.INFINITE); homeDiscSpin.setInterpolator(new LinearInterpolator()); panel.setOnClickListener(v->showSearch()); content.addView(panel);
     }
     void showExplore(){
         base("Explore","Browse genres and discover something new.");
@@ -243,6 +253,7 @@ public class MainActivity extends Activity {
     void updatePlayIcon(){
         boolean playing=player!=null&&player.isPlaying();
         if(playBtn!=null)playBtn.setText(playing?"Ⅱ":"▶");
+        if(homeDiscSpin!=null){if(playing){if(!homeDiscSpin.isStarted())homeDiscSpin.start();}else if(homeDiscSpin.isStarted())homeDiscSpin.cancel();}
         if(discSpin!=null){ if(playing){ if(!discSpin.isStarted())discSpin.start(); } else if(discSpin.isStarted()){ discSpin.cancel(); discCover.setRotation(0f); } }
     }
     boolean isFav(String id){ for(JSONObject t:favourites)if(t.optString("id").equals(id))return true; return false; }
