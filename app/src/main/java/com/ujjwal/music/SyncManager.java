@@ -19,6 +19,7 @@ public class SyncManager {
     private volatile Socket clientSocket;
     private volatile boolean host = false;
     private volatile boolean running = false;
+    private volatile String lastMessage = null;
 
     public SyncManager(Context context, MessageListener listener) {
         this.context = context.getApplicationContext();
@@ -40,6 +41,8 @@ public class SyncManager {
                         socket.setKeepAlive(true);
                         PrintWriter writer = new PrintWriter(new OutputStreamWriter(socket.getOutputStream()), true);
                         clients.add(writer);
+                        String latest = lastMessage;
+                        if (latest != null) writer.println(latest);
                         io.execute(() -> readMessages(socket));
                     } catch (IOException e) { if (running) e.printStackTrace(); }
                 }
@@ -110,6 +113,7 @@ public class SyncManager {
     public void send(JSONObject message) {
         if (!host || !running) return;
         String data = message.toString();
+        lastMessage = data;
         synchronized (clients) {
             Iterator<PrintWriter> it = clients.iterator();
             while (it.hasNext()) {
@@ -128,5 +132,6 @@ public class SyncManager {
         server = null;
         clientSocket = null;
         clients.clear();
+        lastMessage = null;
     }
 }
