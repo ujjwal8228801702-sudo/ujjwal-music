@@ -41,10 +41,15 @@ public class MainActivity extends Activity {
     final String PREF="ujjwal_music";
     Handler handler=new Handler(Looper.getMainLooper());
 
+    SyncManager syncManager;
+    boolean applyingSync=false;
+
+
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
         getWindow().setStatusBarColor(BG); getWindow().setNavigationBarColor(Color.BLACK);
         loadFavourites();
+        syncManager=new SyncManager(this, message -> runOnUiThread(() -> handleSyncMessage(message)));
         SessionToken token=new SessionToken(this,new ComponentName(this,PlaybackService.class));
         ListenableFuture<androidx.media3.session.MediaController> future=new androidx.media3.session.MediaController.Builder(this,token).buildAsync();
         future.addListener(()->{
@@ -126,6 +131,7 @@ public class MainActivity extends Activity {
         TextView explore=label("EXPLORE MUSIC  →",11,Color.WHITE,true); explore.setPadding(dp(13),dp(10),dp(13),dp(10)); explore.setBackground(shape(Color.rgb(121,72,190),18)); LinearLayout.LayoutParams eP=new LinearLayout.LayoutParams(-2,-2); eP.topMargin=dp(15); hero.addView(explore,eP); explore.setOnClickListener(v->showExplore());
         content.addView(hero);
         addHomeDisc();
+        TextView party=label("♫  PARTY SYNC  •  Play together on Wi-Fi  →",14,Color.WHITE,true); party.setGravity(Gravity.CENTER); party.setPadding(dp(14),dp(16),dp(14),dp(16)); party.setBackground(shape(Color.rgb(68,43,112),17)); LinearLayout.LayoutParams partyP=new LinearLayout.LayoutParams(-1,-2); partyP.topMargin=dp(12); content.addView(party,partyP); party.setOnClickListener(v->showPartySync());
         section("Trending right now",""); results=vertical(); content.addView(results); loadTracks("/tracks/trending?limit=20",results);
         section("Choose your vibe",null);
         categoryGrid(new String[][]{{"हिंदी","Hindi"},{"Bhojpuri","Bhojpuri"},{"Punjabi","Punjabi"},{"English","English"},{"Chill & Lo-fi","lofi"},{"Devotional","Devotional"}});
@@ -217,6 +223,32 @@ public class MainActivity extends Activity {
             fav.setOnClickListener(v->{toggleFavourite(track); fav.setText(isFav(id)?"♥":"♡"); fav.setTextColor(isFav(id)?PURPLE:MUTED);});
         }
     }
+    void showPartySync(){
+        base("Party Sync","Play the same song on phones connected to one Wi-Fi.");
+        TextView info=label("Connect 3–4 phones to the SAME Wi-Fi network. One phone becomes Host; others join using its local IP address.",13,MUTED,false); info.setPadding(dp(4),dp(8),dp(4),dp(16)); content.addView(info);
+        TextView host=label("CREATE PARTY (HOST)",14,Color.WHITE,true); host.setGravity(Gravity.CENTER); host.setPadding(dp(14),dp(16),dp(14),dp(16)); host.setBackground(shape(Color.rgb(89,55,145),16)); content.addView(host); host.setOnClickListener(v->{String ip=syncManager.startHost(); TextView address=label(ip==null?"Could not start. Check Wi-Fi.":"HOST IP: "+ip+"\nPort: 8988\nTell other phones to join using this IP.",15,Color.WHITE,true); address.setPadding(dp(12),dp(16),dp(12),dp(16)); content.addView(address,1); toast(ip==null?"Host start nahi hua":"Party host started");});
+        section("JOIN A PARTY",null); EditText ipInput=new EditText(this); ipInput.setSingleLine(true); ipInput.setHint("Host IP, e.g. 192.168.1.5"); ipInput.setTextColor(Color.WHITE); ipInput.setHintTextColor(MUTED); ipInput.setInputType( android.text.InputType.TYPE_CLASS_TEXT); ipInput.setBackground(shape(CARD,12)); ipInput.setPadding(dp(12),dp(10),dp(12),dp(10)); content.addView(ipInput);
+        TextView join=label("JOIN PARTY",14,Color.WHITE,true); join.setGravity(Gravity.CENTER); join.setPadding(dp(14),dp(15),dp(14),dp(15)); join.setBackground(shape(Color.rgb(37,91,112),16)); LinearLayout.LayoutParams jp=new LinearLayout.LayoutParams(-1,-2); jp.topMargin=dp(10); content.addView(join,jp); join.setOnClickListener(v->{String address=ipInput.getText().toString().trim(); if(address.isEmpty()){toast("Host IP likhiye");return;} syncManager.join(address,ok->runOnUiThread(()->toast(ok?"Party se connect ho gaya":"Connection failed. Same Wi-Fi check karein")));});
+        TextView leave=label("LEAVE PARTY",12,MUTED,true); leave.setGravity(Gravity.CENTER); leave.setPadding(dp(12),dp(16),dp(12),dp(16)); content.addView(leave); leave.setOnClickListener(v->{syncManager.stop();toast("Party disconnected");});
+    }
+    void handleSyncMessage(JSONObject m){
+        if(syncManager==null||syncManager.isHost())return;
+        String action=m.optString("action");
+        if("play".equals(action)){String id=m.optString("id"); if(id.isEmpty())return; playSyncedTrack(id,m.optLong("position",0),m.optBoolean("playing",true));}
+        else if("pause".equals(action)&&player!=null){player.pause();}
+        else if("resume".equals(action)&&player!=null){player.play();}
+        else if("seek".equals(action)&&player!=null){player.seekTo(m.optLong("position",0));}
+    }
+    void playSyncedTrack(String id,long position,boolean playing){
+        if(player==null)return;
+        MediaMetadata md=new MediaMetadata.Builder().setTitle("Party Sync").setArtist("Ujjwal Music").build();
+        MediaItem item=new MediaItem.Builder().setUri(Uri.parse(API+"/tracks/"+id+"/stream")).setMediaMetadata(md).build();
+        player.setMediaItem(item,position); player.prepare(); if(playing)player.play(); syncMiniPlayer();
+    }
+    void broadcastSync(String action){
+        if(syncManager==null||!syncManager.isHost()||player==null)return;
+        try{JSONObject m=new JSONObject();m.put("action",action);m.put("position",player.getCurrentPosition());m.put("playing",player.isPlaying()); if(player.getCurrentMediaItem()!=null)m.put("id",player.getCurrentMediaItem().localConfiguration.uri.toString().replace(API+"/tracks/","").replace("/stream","")); syncManager.send(m);}catch(Exception ignored){}
+    }
     void showSettings(){
         base("Settings","Make Ujjwal Music yours.");
         section("Playback",null);
@@ -244,12 +276,12 @@ public class MainActivity extends Activity {
                 items.add(new MediaItem.Builder().setUri(Uri.parse(API+"/tracks/"+t.optString("id")+"/stream")).setMediaMetadata(md).build());
             }
             tracks.clear(); tracks.addAll(list); currentIndex=index;
-            player.setMediaItems(items,index,0); player.prepare(); player.play(); syncMiniPlayer();
+            player.setMediaItems(items,index,0); player.prepare(); player.play(); syncMiniPlayer(); broadcastSync("play");
         }catch(Exception e){toast("Ye track play nahi ho paya");}
     }
-    void togglePlay(){ if(player==null){toast("Pehle koi song play karein");return;} if(player.isPlaying())player.pause(); else player.play(); updatePlayIcon(); }
-    void next(){ if(player!=null&&player.hasNextMediaItem())player.seekToNextMediaItem(); else toast("Queue mein agla song nahi hai"); }
-    void previous(){ if(player!=null&&player.hasPreviousMediaItem())player.seekToPreviousMediaItem(); else if(player!=null&&player.getCurrentPosition()>3000)player.seekTo(0); else toast("Pichhla song nahi hai"); }
+    void togglePlay(){ if(player==null){toast("Pehle koi song play karein");return;} if(player.isPlaying()){player.pause();broadcastSync("pause");} else {player.play();broadcastSync("resume");} updatePlayIcon(); }
+    void next(){ if(player!=null&&player.hasNextMediaItem()){player.seekToNextMediaItem();broadcastSync("play");} else toast("Queue mein agla song nahi hai"); }
+    void previous(){ if(player!=null&&player.hasPreviousMediaItem()){player.seekToPreviousMediaItem();broadcastSync("play");} else if(player!=null&&player.getCurrentPosition()>3000){player.seekTo(0);broadcastSync("seek");} else toast("Pichhla song nahi hai"); }
     void syncMiniPlayer(){
         if(player!=null&&player.getCurrentMediaItem()!=null){
             MediaMetadata m=player.getMediaMetadata(); miniTitle.setText(m.title==null?"Now playing":m.title.toString());
@@ -277,5 +309,5 @@ public class MainActivity extends Activity {
         getSharedPreferences(PREF,0).edit().putString("favourites",a.toString()).apply();
     }
     @Override public void onBackPressed(){ if(!currentPage.equals("Home"))showHome(); else super.onBackPressed(); }
-    @Override protected void onDestroy(){ super.onDestroy(); net.shutdownNow(); if(player!=null)player.release(); }
+    @Override protected void onDestroy(){ super.onDestroy(); net.shutdownNow(); if(player!=null)player.release(); if(syncManager!=null)syncManager.stop(); }
 }
