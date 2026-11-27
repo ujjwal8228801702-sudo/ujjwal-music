@@ -34,9 +34,9 @@ public class MainActivity extends Activity {
         getWindow().setStatusBarColor(Color.rgb(12,12,20));
         getWindow().setNavigationBarColor(Color.BLACK);
         SessionToken token=new SessionToken(this,new ComponentName(this,PlaybackService.class));
-        MediaController.Builder builder=new MediaController.Builder(this,token);
-        builder.buildAsync().addListener(()->{
-            try { controller=builder.buildAsync().get(); }
+        ListenableFuture<MediaController> future=new MediaController.Builder(this,token).buildAsync();
+        future.addListener(()->{
+            try { controller=future.get(); }
             catch(Exception e){ runOnUiThread(()->toast("Player connect nahi hua")); }
         }, command -> new Handler(Looper.getMainLooper()).post(command));
         showHome();
