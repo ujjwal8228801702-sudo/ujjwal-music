@@ -44,6 +44,7 @@ public class MainActivity extends Activity {
 
     SyncManager syncManager;
     boolean applyingSync=false;
+    JSONObject pendingSyncMessage;
 
 
     @Override public void onCreate(Bundle b){
@@ -56,8 +57,13 @@ public class MainActivity extends Activity {
         future.addListener(()->{
             try { player=future.get(); player.addListener(new Player.Listener(){
                 @Override public void onIsPlayingChanged(boolean isPlaying){ runOnUiThread(()->updatePlayIcon()); }
-                @Override public void onMediaItemTransition(MediaItem item,int reason){ runOnUiThread(()->syncMiniPlayer()); }
-            }); runOnUiThread(this::syncMiniPlayer); }
+                @Override public void onMediaItemTransition(MediaItem item,int reason){
+                    runOnUiThread(()->{ syncMiniPlayer(); if(syncManager!=null&&syncManager.isHost()) broadcastSync("play"); });
+                }
+                @Override public void onPlayerError(PlaybackException error){
+                    runOnUiThread(()->toast("Song play error: "+error.errorCodeName));
+                }
+            }); runOnUiThread(()->{ syncMiniPlayer(); if(pendingSyncMessage!=null){ JSONObject m=pendingSyncMessage; pendingSyncMessage=null; handleSyncMessage(m); } }); }
             catch(Exception e){ runOnUiThread(()->toast("Player connect nahi hua")); }
         }, command -> handler.post(command));
         showHome();
@@ -233,6 +239,7 @@ public class MainActivity extends Activity {
     }
     void handleSyncMessage(JSONObject m){
         if(syncManager==null||syncManager.isHost())return;
+        if(player==null){ pendingSyncMessage=m; return; }
         String action=m.optString("action");
         if("play".equals(action)){String id=m.optString("id"); if(id.isEmpty())return; playSyncedTrack(id,m.optLong("position",0),m.optBoolean("playing",true));}
         else if("pause".equals(action)&&player!=null){player.pause();}
