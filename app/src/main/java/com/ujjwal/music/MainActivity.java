@@ -61,7 +61,7 @@ public class MainActivity extends Activity {
                     runOnUiThread(()->{ syncMiniPlayer(); if(syncManager!=null&&syncManager.isHost()) broadcastSync("play"); });
                 }
                 @Override public void onPlayerError(PlaybackException error){
-                    runOnUiThread(()->toast("Song play error: "+error.errorCodeName));
+                    runOnUiThread(()->toast("Song play error: "+error.getMessage()));
                 }
             }); runOnUiThread(()->{ syncMiniPlayer(); if(pendingSyncMessage!=null){ JSONObject m=pendingSyncMessage; pendingSyncMessage=null; handleSyncMessage(m); } }); }
             catch(Exception e){ runOnUiThread(()->toast("Player connect nahi hua")); }
