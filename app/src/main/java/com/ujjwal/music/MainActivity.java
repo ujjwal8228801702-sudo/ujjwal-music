@@ -29,7 +29,7 @@ public class MainActivity extends Activity {
     ObjectAnimator discSpin;
     EditText searchInput;
     ExecutorService net=Executors.newSingleThreadExecutor();
-    MediaController player;
+    androidx.media3.session.MediaController player;
     ArrayList<JSONObject> tracks=new ArrayList<>();
     ArrayList<JSONObject> favourites=new ArrayList<>();
     int currentIndex=-1;
@@ -43,7 +43,7 @@ public class MainActivity extends Activity {
         getWindow().setStatusBarColor(BG); getWindow().setNavigationBarColor(Color.BLACK);
         loadFavourites();
         SessionToken token=new SessionToken(this,new ComponentName(this,PlaybackService.class));
-        ListenableFuture<MediaController> future=new MediaController.Builder(this,token).buildAsync();
+        ListenableFuture<androidx.media3.session.MediaController> future=new androidx.media3.session.MediaController.Builder(this,token).buildAsync();
         future.addListener(()->{
             try { player=future.get(); player.addListener(new Player.Listener(){
                 @Override public void onIsPlayingChanged(boolean isPlaying){ runOnUiThread(()->updatePlayIcon()); }
