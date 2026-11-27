@@ -7,6 +7,8 @@ import android.view.animation.LinearInterpolator;
 import android.os.*;
 import android.content.*;
 import android.graphics.Color;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
@@ -202,7 +204,8 @@ public class MainActivity extends Activity {
             JSONObject u=track.optJSONObject("user"); String artist=u==null?"Unknown artist":u.optString("name","Unknown artist");
             String id=track.optString("id","");
             LinearLayout row=horizontal(); row.setPadding(dp(9),dp(9),dp(8),dp(9)); row.setBackground(shape(CARD,14));
-            TextView art=label("♫",20,PURPLE,true); art.setGravity(Gravity.CENTER); art.setBackground(shape(Color.rgb(48,39,68),11)); art.setPadding(dp(11),dp(9),dp(11),dp(9)); row.addView(art);
+            ImageView art=new ImageView(this); art.setScaleType(ImageView.ScaleType.CENTER_CROP); art.setBackground(shape(Color.rgb(48,39,68),11)); art.setClipToOutline(true); art.setImageResource(android.R.drawable.ic_media_play); row.addView(art,new LinearLayout.LayoutParams(dp(54),dp(54)));
+            JSONObject artwork=track.optJSONObject("artwork"); String artUrl=artwork==null?"":artwork.optString("150x150",artwork.optString("480x480","")); if(!artUrl.isEmpty())loadArtwork(artUrl,art);
             LinearLayout info=vertical(); TextView name=label(title,13,Color.WHITE,true); name.setMaxLines(1); name.setEllipsize(android.text.TextUtils.TruncateAt.END);
             TextView by=label(artist,10,MUTED,false); by.setMaxLines(1); info.addView(name); info.addView(by);
             LinearLayout.LayoutParams infop=new LinearLayout.LayoutParams(0,-2,1); infop.leftMargin=dp(10); row.addView(info,infop);
@@ -226,6 +229,9 @@ public class MainActivity extends Activity {
         LinearLayout row=horizontal(); row.setPadding(dp(12),dp(14),dp(12),dp(14)); row.setBackground(shape(CARD,15));
         TextView ic=label(iconText,19,PURPLE,true); row.addView(ic); LinearLayout info=vertical(); info.addView(label(title,13,Color.WHITE,true)); info.addView(label(desc,10,MUTED,false)); LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(0,-2,1); ip.leftMargin=dp(12); row.addView(info,ip); row.addView(label("›",22,MUTED,true)); LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2); rp.setMargins(0,dp(4),0,dp(4)); content.addView(row,rp);
         row.setOnClickListener(v->{if(title.equals("Your library"))showLibrary();else toast(desc);});
+    }
+    void loadArtwork(String url,ImageView view){
+        net.execute(()->{try{HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();c.setConnectTimeout(7000);c.setReadTimeout(7000);Bitmap b=BitmapFactory.decodeStream(c.getInputStream());c.disconnect();if(b!=null)runOnUiThread(()->view.setImageBitmap(b));}catch(Exception ignored){}});
     }
     void startQueue(ArrayList<JSONObject> list,int index){
         if(player==null){toast("Player connect ho raha hai, dobara try karein");return;}
