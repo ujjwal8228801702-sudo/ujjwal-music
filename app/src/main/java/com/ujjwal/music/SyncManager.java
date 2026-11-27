@@ -67,11 +67,13 @@ public class SyncManager {
                 host = false;
                 running = true;
                 ok = true;
+                if (callback != null) callback.onResult(true);
                 readMessages(socket);
+                return;
             } catch (Exception ignored) {
                 running = false;
             }
-            if (callback != null) callback.onResult(ok);
+            if (callback != null) callback.onResult(false);
         });
     }
 
